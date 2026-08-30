@@ -2,6 +2,8 @@
 
 A separate native macOS menu bar app for monitoring alerts in a selected Ukrainian oblast, district, or community.
 
+[![Download the latest release](https://img.shields.io/badge/Download-latest%20release-1464a0?style=for-the-badge)](https://github.com/burynk/varta-menubar/releases/latest/download/Varta-Menu-Bar.zip)
+
 ## English
 
 ### Features
@@ -14,6 +16,12 @@ A separate native macOS menu bar app for monitoring alerts in a selected Ukraini
 - Persists the selected region and transition state across restarts.
 - Uses English when macOS prefers English. All other languages, including Russian, use Ukrainian.
 
+### Install the release
+
+1. Download the [latest ZIP release](https://github.com/burynk/varta-menubar/releases/latest/download/Varta-Menu-Bar.zip).
+2. Open the ZIP and move `Varta Menu Bar.app` to `/Applications`.
+3. On first launch, macOS may say the app is from an unidentified developer because release builds are not currently notarized. Control-click the app, choose **Open**, and confirm. Only do this when you trust the downloaded file.
+
 ### Build and run
 
 Requires macOS 13 or later and Xcode Command Line Tools:
@@ -22,7 +30,7 @@ Requires macOS 13 or later and Xcode Command Line Tools:
 make run
 ```
 
-The app is ad-hoc signed because no Apple Developer identity is available. A future public download will not be notarized, so macOS may require Control-clicking the app and choosing **Open**.
+The app is ad-hoc signed because no Apple Developer identity is available. Release builds are not notarized, so macOS may require Control-clicking the app and choosing **Open**.
 
 ### Data and safety
 
@@ -45,6 +53,12 @@ This app is not an official warning system and must not be the only source used 
 - Локальні сповіщення про початок і завершення тривоги після першого тихого встановлення стану.
 - Збереження обраного регіону та стану між перезапусками.
 - Англійська мова використовується лише тоді, коли macOS надає перевагу англійській. Для всіх інших мов, включно з російською, використовується українська.
+
+### Встановлення релізу
+
+1. Завантажте [останню версію ZIP](https://github.com/burynk/varta-menubar/releases/latest/download/Varta-Menu-Bar.zip).
+2. Відкрийте ZIP та перемістіть `Varta Menu Bar.app` до `/Applications`.
+3. Під час першого запуску macOS може повідомити, що розробника не ідентифіковано, оскільки релізи наразі не нотаризовані. Натисніть на застосунок правою кнопкою, оберіть **Open** і підтвердьте запуск. Робіть це лише для файлу, якому довіряєте.
 
 ### Збирання та запуск
 
