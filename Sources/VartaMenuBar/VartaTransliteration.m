@@ -9,19 +9,7 @@ static unichar VartaCyrillicUpper(unichar c) {
     return c;
 }
 
-static BOOL VartaIsCyrillic(unichar c) {
-    unichar u = VartaCyrillicUpper(c);
-    return (u >= L'А' && u <= L'Я') || u == 0x404 || u == 0x406 || u == 0x407 || u == 0x490;
-}
-
-static BOOL VartaIsCyrillicVowel(unichar c) {
-    switch (VartaCyrillicUpper(c)) {
-        case L'А': case L'Е': case 0x404: case L'И': case L'І': case 0x407: case L'О': case L'У': case L'Ю': case L'Я': return YES;
-        default: return NO;
-    }
-}
-
-static NSString *VartaLatinizeLetter(unichar c) {
+static NSString *VartaLatinizeLetter(unichar c, BOOL wordInitial) {
     unichar upper = VartaCyrillicUpper(c);
     BOOL uppercase = (c == upper);
     switch (upper) {
@@ -32,12 +20,13 @@ static NSString *VartaLatinizeLetter(unichar c) {
         case 0x490: return uppercase ? @"G" : @"g";
         case L'Д': return uppercase ? @"D" : @"d";
         case L'Е': return uppercase ? @"E" : @"e";
+        case L'Є': return wordInitial ? (uppercase ? @"Ye" : @"ye") : (uppercase ? @"Ie" : @"ie");
         case L'Ж': return uppercase ? @"Zh" : @"zh";
         case L'З': return uppercase ? @"Z" : @"z";
         case L'И': return uppercase ? @"Y" : @"y";
         case L'І': return uppercase ? @"I" : @"i";
-        case L'Ї': return uppercase ? @"Yi" : @"i";
-        case L'Й': return uppercase ? @"I" : @"i";
+        case L'Ї': return wordInitial ? (uppercase ? @"Yi" : @"yi") : (uppercase ? @"I" : @"i");
+        case L'Й': return wordInitial ? (uppercase ? @"Y" : @"y") : (uppercase ? @"I" : @"i");
         case L'К': return uppercase ? @"K" : @"k";
         case L'Л': return uppercase ? @"L" : @"l";
         case L'М': return uppercase ? @"M" : @"m";
@@ -54,6 +43,8 @@ static NSString *VartaLatinizeLetter(unichar c) {
         case L'Ч': return uppercase ? @"Ch" : @"ch";
         case L'Ш': return uppercase ? @"Sh" : @"sh";
         case L'Щ': return uppercase ? @"Shch" : @"shch";
+        case L'Ю': return wordInitial ? (uppercase ? @"Yu" : @"yu") : (uppercase ? @"Iu" : @"iu");
+        case L'Я': return wordInitial ? (uppercase ? @"Ya" : @"ya") : (uppercase ? @"Ia" : @"ia");
         default: return nil;
     }
 }
@@ -62,52 +53,26 @@ NSString *VartaLatinized(NSString *ukrainian) {
     if (ukrainian.length == 0) return ukrainian;
     NSMutableString *result = [NSMutableString stringWithCapacity:ukrainian.length * 2];
     NSUInteger length = ukrainian.length;
-    unichar buffer[length];
-    [ukrainian getCharacters:buffer range:NSMakeRange(0, length)];
+    NSCharacterSet *wordCharacters = NSCharacterSet.alphanumericCharacterSet;
+    NSCharacterSet *combiningMarks = NSCharacterSet.nonBaseCharacterSet;
+    BOOL wordInitial = YES;
 
     for (NSUInteger i = 0; i < length; i++) {
-        unichar c = buffer[i];
+        unichar c = [ukrainian characterAtIndex:i];
         unichar upper = VartaCyrillicUpper(c);
-        BOOL uppercase = (c == upper) && VartaIsCyrillic(c);
 
-        // strip apostrophes and soft/hard signs
-        if (c == L'\'' || c == L'’' || c == L'ʼ' || c == 0x2BC || upper == L'Ь' || upper == L'Ъ') continue;
+        // Cabinet resolution No. 55: apostrophes and soft signs are omitted,
+        // but do not make the following letter word-initial (Знам'янка -> Znamianka).
+        if (c == L'\'' || c == L'’' || c == L'‘' || c == L'ʼ' || upper == L'Ь' || upper == L'Ъ') continue;
 
-        if (upper == L'Є' || upper == L'Ю' || upper == L'Я') {
-            BOOL afterVowel = (i > 0 && VartaIsCyrillicVowel(buffer[i - 1])) || (i == 0);
-            if (upper == L'Є') {
-                [result appendString:afterVowel ? (uppercase ? @"Ie" : @"ie") : (uppercase ? @"Ye" : @"ye")];
-            } else if (upper == L'Ю') {
-                [result appendString:afterVowel ? (uppercase ? @"Iu" : @"iu") : (uppercase ? @"Yu" : @"yu")];
-            } else {
-                [result appendString:afterVowel ? (uppercase ? @"Ia" : @"ia") : (uppercase ? @"Ya" : @"ya")];
-            }
-            continue;
+        NSString *replacement = VartaLatinizeLetter(c, wordInitial);
+        // Every adjacent зг is zgh; жг remains zh followed by h.
+        if (upper == L'Г' && i > 0 && VartaCyrillicUpper([ukrainian characterAtIndex:i - 1]) == L'З') {
+            replacement = c == upper ? @"Gh" : @"gh";
         }
-
-        if (upper == L'Ж') {
-            BOOL zhg = (i + 1 < length && VartaCyrillicUpper(buffer[i + 1]) == L'Г');
-            [result appendString:zhg ? (uppercase ? @"Zgh" : @"zgh") : (uppercase ? @"Zh" : @"zh")];
-            continue;
-        }
-
-        if (upper == L'Г') {
-            BOOL zghRule = NO;
-            if (i > 0 && VartaCyrillicUpper(buffer[i - 1]) == L'З' && i + 1 < length) {
-                unichar next = VartaCyrillicUpper(buffer[i + 1]);
-                zghRule = (next == L'Е' || next == L'І' || next == L'Ї' || next == L'Я' || next == L'Ю' || next == L'Ь');
-            }
-            [result appendString:zghRule ? (uppercase ? @"Gh" : @"gh") : (uppercase ? @"H" : @"h")];
-            continue;
-        }
-
-        if (!VartaIsCyrillic(c)) {
-            [result appendString:[NSString stringWithCharacters:&c length:1]];
-            continue;
-        }
-
-        NSString *replacement = VartaLatinizeLetter(c);
         [result appendString:replacement != nil ? replacement : [NSString stringWithCharacters:&c length:1]];
+        // Spaces, hyphens, slashes, and other punctuation begin a new word.
+        if (![combiningMarks characterIsMember:c]) wordInitial = ![wordCharacters characterIsMember:c];
     }
     return [result copy];
 }

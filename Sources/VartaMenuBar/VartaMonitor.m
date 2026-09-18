@@ -39,7 +39,8 @@ static NSTimeInterval const VartaPollInterval = 30;
     self.alertStartedAt = nil;
     if (!resetBaseline) [self restoreStateForRegion:region];
     [self refresh];
-    self.timer = [NSTimer scheduledTimerWithTimeInterval:VartaPollInterval target:self selector:@selector(refresh) userInfo:nil repeats:YES];
+    self.timer = [NSTimer timerWithTimeInterval:VartaPollInterval target:self selector:@selector(refresh) userInfo:nil repeats:YES];
+    [[NSRunLoop mainRunLoop] addTimer:self.timer forMode:NSRunLoopCommonModes];
 }
 
 - (void)stop {

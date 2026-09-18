@@ -5,6 +5,7 @@
 #import "VartaNotificationManager.h"
 #import "VartaRegionPickerController.h"
 #import "VartaStateStore.h"
+#import <ServiceManagement/ServiceManagement.h>
 
 @interface VartaAppDelegate ()
 @property(nonatomic, strong) NSStatusItem *statusItem;
@@ -16,6 +17,7 @@
 @property(nonatomic, strong) NSMenuItem *refreshMenuItem;
 @property(nonatomic, strong) NSMenuItem *notificationsMenuItem;
 @property(nonatomic, strong) NSMenuItem *soundMenuItem;
+@property(nonatomic, strong) NSMenuItem *autostartMenuItem;
 @property(nonatomic, strong) VartaAPIProvider *provider;
 @property(nonatomic, strong) VartaStateStore *store;
 @property(nonatomic, strong) VartaNotificationManager *notifications;
@@ -23,6 +25,8 @@
 @property(nonatomic, copy) NSArray<VartaRegion *> *regions;
 @property(nonatomic, strong) VartaRegion *selectedRegion;
 @property(nonatomic, strong) VartaRegionPickerController *pickerController;
+@property(nonatomic, assign) BOOL loadingRegions;
+@property(nonatomic, strong) NSTimer *regionsRetryTimer;
 @end
 
 @implementation VartaAppDelegate
@@ -46,7 +50,13 @@
 
 - (void)applicationWillTerminate:(NSNotification *)notification {
     (void)notification;
+    [self.regionsRetryTimer invalidate];
     [self.monitor stop];
+}
+
+- (void)applicationDidBecomeActive:(NSNotification *)notification {
+    (void)notification;
+    [self refreshNotificationMenu];
 }
 
 - (void)buildMenuBar {
@@ -83,6 +93,9 @@
     self.soundMenuItem = [[NSMenuItem alloc] initWithTitle:@"" action:@selector(toggleSound) keyEquivalent:@""];
     self.soundMenuItem.target = self;
     [self.menu addItem:self.soundMenuItem];
+    self.autostartMenuItem = [[NSMenuItem alloc] initWithTitle:VartaString(@"enableAutostart") action:@selector(toggleAutostart) keyEquivalent:@""];
+    self.autostartMenuItem.target = self;
+    [self.menu addItem:self.autostartMenuItem];
     [self.menu addItem:NSMenuItem.separatorItem];
 
     NSMenuItem *source = [[NSMenuItem alloc] initWithTitle:VartaString(@"openSource") action:@selector(openSource) keyEquivalent:@""];
@@ -100,13 +113,27 @@
 }
 
 - (void)loadRegions {
+    if (self.loadingRegions) return;
+    self.loadingRegions = YES;
+    [self.regionsRetryTimer invalidate];
+    self.regionsRetryTimer = nil;
     __weak typeof(self) weakSelf = self;
     [self.provider loadRegions:^(NSArray<VartaRegion *> *regions, NSError *error) {
         (void)error;
         dispatch_async(dispatch_get_main_queue(), ^{
+            weakSelf.loadingRegions = NO;
+            weakSelf.refreshMenuItem.enabled = YES;
+            weakSelf.refreshMenuItem.title = VartaString(@"refreshNow");
             if (regions.count == 0) {
                 [weakSelf setStatusTitle:VartaString(@"unavailable") symbol:@"wifi.exclamationmark"];
                 weakSelf.detailMenuItem.title = VartaString(@"couldNotCheck");
+                weakSelf.regionsRetryTimer = [NSTimer timerWithTimeInterval:30 repeats:NO block:^(NSTimer *timer) {
+                    (void)timer;
+                    [weakSelf loadRegions];
+                }];
+                if (weakSelf.regionsRetryTimer != nil) {
+                    [NSRunLoop.mainRunLoop addTimer:weakSelf.regionsRetryTimer forMode:NSRunLoopCommonModes];
+                }
                 return;
             }
             weakSelf.regions = regions;
@@ -147,16 +174,21 @@
     if (snapshot == nil || error != nil) {
         [self setStatusTitle:VartaString(@"unavailable") symbol:@"wifi.exclamationmark"];
         self.detailMenuItem.title = VartaString(@"couldNotCheck");
+        self.typesMenuItem.hidden = YES;
         self.checkedMenuItem.title = [NSString stringWithFormat:@"%@ %@", VartaString(@"checkFailedAt"), [formatter stringFromDate:[NSDate date]]];
         return;
     }
     switch (snapshot.state) {
-        case VartaAlertStateActive:
-            [self setStatusTitle:VartaString(@"alert") symbol:@"exclamationmark.triangle.fill"];
-            self.detailMenuItem.title = VartaString(@"airRaidActive");
+        case VartaAlertStateRed:
+            [self setStatusTitle:VartaString(@"redAlert") symbol:@"exclamationmark.triangle.fill"];
+            self.detailMenuItem.title = VartaString(@"redDetail");
+            break;
+        case VartaAlertStateYellow:
+            [self setStatusTitle:VartaString(@"yellowAlert") symbol:@"exclamationmark.circle.fill"];
+            self.detailMenuItem.title = VartaString(@"yellowDetail");
             break;
         case VartaAlertStatePartial:
-            [self setStatusTitle:VartaString(@"partialAlert") symbol:@"exclamationmark.circle.fill"];
+            [self setStatusTitle:VartaString(@"partialAlert") symbol:@"exclamationmark.circle"];
             self.detailMenuItem.title = VartaString(@"partialDetail");
             break;
         case VartaAlertStateClear:
@@ -182,17 +214,47 @@
     button.toolTip = title;
 }
 
-- (void)menuWillOpen:(NSMenu *)menu { [self updateNotificationMenu]; }
+- (void)menuWillOpen:(NSMenu *)menu {
+    (void)menu;
+    [self refreshNotificationMenu];
+}
+
+- (void)refreshNotificationMenu {
+    [self updateNotificationMenu];
+    __weak typeof(self) weakSelf = self;
+    [self.notifications refreshPermissionWithCompletion:^{
+        [weakSelf updateNotificationMenu];
+    }];
+}
 
 - (void)updateNotificationMenu {
     self.notificationsMenuItem.title = self.notifications.notificationsEnabled ? VartaString(@"notificationsOn") : (self.notifications.permissionKnown ? VartaString(@"notificationSettings") : VartaString(@"enableNotifications"));
     self.soundMenuItem.title = self.notifications.soundEnabled ? VartaString(@"soundOn") : VartaString(@"soundOff");
     self.soundMenuItem.state = self.notifications.soundEnabled ? NSControlStateValueOn : NSControlStateValueOff;
+    SMAppServiceStatus autostartStatus = SMAppServiceStatusNotRegistered;
+    if (@available(macOS 13.0, *)) {
+        autostartStatus = [SMAppService mainAppService].status;
+    }
+    BOOL autostartEnabled = autostartStatus == SMAppServiceStatusEnabled;
+    self.autostartMenuItem.title = autostartStatus == SMAppServiceStatusRequiresApproval
+        ? VartaString(@"autostartApprovalRequired")
+        : (autostartEnabled ? VartaString(@"autostartOn") : VartaString(@"enableAutostart"));
+    self.autostartMenuItem.state = autostartEnabled ? NSControlStateValueOn : NSControlStateValueOff;
 }
 
 - (void)refreshNow {
     self.refreshMenuItem.enabled = NO;
     self.refreshMenuItem.title = VartaString(@"refreshing");
+    if (self.selectedRegion == nil) {
+        if (self.regions.count == 0) {
+            [self loadRegions];
+        } else {
+            self.refreshMenuItem.enabled = YES;
+            self.refreshMenuItem.title = VartaString(@"refreshNow");
+            [self showRegionPicker];
+        }
+        return;
+    }
     [self.monitor refresh];
 }
 
@@ -201,7 +263,9 @@
         [self loadRegions];
         return;
     }
-    if (self.pickerController.window.isVisible) {
+    if (self.pickerController != nil && self.pickerController.window.isVisible) {
+        [NSApp activateIgnoringOtherApps:YES];
+        [self.pickerController.window makeKeyAndOrderFront:self];
         return;
     }
     __weak typeof(self) weakSelf = self;
@@ -226,6 +290,13 @@
 }
 
 - (void)notificationAction {
+    __weak typeof(self) weakSelf = self;
+    [self.notifications refreshPermissionWithCompletion:^{
+        [weakSelf performNotificationAction];
+    }];
+}
+
+- (void)performNotificationAction {
     if (!self.notifications.permissionKnown) {
         [self.notifications requestPermission];
     } else if (!self.notifications.notificationsEnabled) {
@@ -244,6 +315,33 @@
 - (void)toggleSound {
     self.notifications.soundEnabled = !self.notifications.soundEnabled;
     [NSUserDefaults.standardUserDefaults setBool:self.notifications.soundEnabled forKey:@"notificationSoundEnabled"];
+    [self updateNotificationMenu];
+}
+
+- (void)toggleAutostart {
+    if (@available(macOS 13.0, *)) {
+        SMAppService *service = [SMAppService mainAppService];
+        NSError *error = nil;
+        if (service.status == SMAppServiceStatusEnabled) {
+            [service unregisterAndReturnError:&error];
+        } else if (service.status == SMAppServiceStatusRequiresApproval) {
+            [SMAppService openSystemSettingsLoginItems];
+        } else {
+            [service registerAndReturnError:&error];
+            if (error == nil && service.status == SMAppServiceStatusRequiresApproval) {
+                [SMAppService openSystemSettingsLoginItems];
+            }
+        }
+        if (error != nil) {
+            NSLog(@"VartaMenuBar: autostart toggle failed: %@", error.localizedDescription);
+            NSAlert *alert = [[NSAlert alloc] init];
+            alert.messageText = VartaString(@"autostartFailed");
+            alert.informativeText = error.localizedDescription;
+            [alert addButtonWithTitle:@"OK"];
+            [NSApp activateIgnoringOtherApps:YES];
+            [alert runModal];
+        }
+    }
     [self updateNotificationMenu];
 }
 

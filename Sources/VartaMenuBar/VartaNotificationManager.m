@@ -5,6 +5,8 @@
 @interface VartaNotificationManager ()
 @property(nonatomic, assign, readwrite) BOOL permissionKnown;
 @property(nonatomic, assign, readwrite) BOOL notificationsEnabled;
+@property(nonatomic, assign) NSUInteger permissionRequestToken;
+@property(nonatomic, assign) NSUInteger appliedPermissionToken;
 @end
 
 @implementation VartaNotificationManager
@@ -15,22 +17,40 @@
         _soundEnabled = [NSUserDefaults.standardUserDefaults objectForKey:@"notificationSoundEnabled"] ? [NSUserDefaults.standardUserDefaults boolForKey:@"notificationSoundEnabled"] : NO;
         UNUserNotificationCenter *center = UNUserNotificationCenter.currentNotificationCenter;
         center.delegate = self;
-        [center getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
-            dispatch_async(dispatch_get_main_queue(), ^{
-                self.permissionKnown = settings.authorizationStatus != UNAuthorizationStatusNotDetermined;
-                self.notificationsEnabled = settings.authorizationStatus == UNAuthorizationStatusAuthorized || settings.authorizationStatus == UNAuthorizationStatusProvisional;
-            });
-        }];
+        [self refreshPermissionWithCompletion:nil];
     }
     return self;
 }
 
 - (void)requestPermission {
+    self.appliedPermissionToken = ++self.permissionRequestToken;
     [UNUserNotificationCenter.currentNotificationCenter requestAuthorizationWithOptions:(UNAuthorizationOptionAlert | UNAuthorizationOptionSound | UNAuthorizationOptionBadge) completionHandler:^(BOOL granted, NSError *error) {
+        (void)granted;
         (void)error;
         dispatch_async(dispatch_get_main_queue(), ^{
-            self.permissionKnown = YES;
-            self.notificationsEnabled = granted;
+            [self refreshPermissionWithCompletion:nil];
+        });
+    }];
+}
+
+- (void)refreshPermissionWithCompletion:(void (^)(void))completion {
+    [self loadNotificationSettingsWithCompletion:^(UNNotificationSettings *settings) {
+        (void)settings;
+        if (completion != nil) completion();
+    }];
+}
+
+- (void)loadNotificationSettingsWithCompletion:(void (^)(UNNotificationSettings *settings))completion {
+    NSUInteger token = ++self.permissionRequestToken;
+    [UNUserNotificationCenter.currentNotificationCenter getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            // An earlier query must not overwrite a newer permission result.
+            if (token > self.appliedPermissionToken) {
+                self.appliedPermissionToken = token;
+                self.permissionKnown = settings.authorizationStatus != UNAuthorizationStatusNotDetermined;
+                self.notificationsEnabled = settings.authorizationStatus == UNAuthorizationStatusAuthorized || settings.authorizationStatus == UNAuthorizationStatusProvisional;
+            }
+            if (completion != nil) completion(settings);
         });
     }];
 }
@@ -59,15 +79,17 @@
 }
 
 - (void)deliverTitle:(NSString *)title subtitle:(NSString *)subtitle body:(NSString *)body identifier:(NSString *)identifier {
-    if (!self.notificationsEnabled) return;
-    UNMutableNotificationContent *content = [[UNMutableNotificationContent alloc] init];
-    content.title = title;
-    content.subtitle = subtitle;
-    content.body = body;
-    content.sound = self.soundEnabled ? UNNotificationSound.defaultSound : nil;
-    content.threadIdentifier = @"VartaAlert";
-    UNNotificationRequest *request = [UNNotificationRequest requestWithIdentifier:identifier content:content trigger:nil];
-    [UNUserNotificationCenter.currentNotificationCenter addNotificationRequest:request withCompletionHandler:nil];
+    [self loadNotificationSettingsWithCompletion:^(UNNotificationSettings *settings) {
+        if (settings.authorizationStatus != UNAuthorizationStatusAuthorized && settings.authorizationStatus != UNAuthorizationStatusProvisional) return;
+        UNMutableNotificationContent *content = [[UNMutableNotificationContent alloc] init];
+        content.title = title;
+        content.subtitle = subtitle;
+        content.body = body;
+        content.sound = self.soundEnabled ? UNNotificationSound.defaultSound : nil;
+        content.threadIdentifier = @"VartaAlert";
+        UNNotificationRequest *request = [UNNotificationRequest requestWithIdentifier:identifier content:content trigger:nil];
+        [UNUserNotificationCenter.currentNotificationCenter addNotificationRequest:request withCompletionHandler:nil];
+    }];
 }
 
 - (NSString *)formattedTime:(NSDate *)date {

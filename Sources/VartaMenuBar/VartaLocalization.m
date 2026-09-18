@@ -15,11 +15,15 @@ NSString *VartaString(NSString *key) {
             @"checking": @{ @"en": @"Checking...", @"uk": @"Перевірка..." },
             @"refreshing": @{ @"en": @"Refreshing...", @"uk": @"Оновлення..." },
             @"alert": @{ @"en": @"Alert", @"uk": @"Тривога" },
+            @"redAlert": @{ @"en": @"Red alert", @"uk": @"Червона тривога" },
+            @"yellowAlert": @{ @"en": @"Yellow alert", @"uk": @"Жовта тривога" },
             @"partialAlert": @{ @"en": @"Partial alert", @"uk": @"Часткова тривога" },
             @"noAlert": @{ @"en": @"No alert", @"uk": @"Немає тривоги" },
             @"unavailable": @{ @"en": @"Unavailable", @"uk": @"Недоступно" },
             @"unknown": @{ @"en": @"Unknown", @"uk": @"Невідомо" },
             @"airRaidActive": @{ @"en": @"An alert is active", @"uk": @"Тривога активна" },
+            @"redDetail": @{ @"en": @"Red-level alert is active", @"uk": @"Активна тривога червоного рівня" },
+            @"yellowDetail": @{ @"en": @"Yellow-level alert is active", @"uk": @"Активна тривога жовтого рівня" },
             @"noAirRaid": @{ @"en": @"No active alert", @"uk": @"Активної тривоги немає" },
             @"partialDetail": @{ @"en": @"An alert is active in part of this region", @"uk": @"У частині цього регіону триває тривога" },
             @"couldNotCheck": @{ @"en": @"Could not retrieve the current status", @"uk": @"Не вдалося отримати поточний статус" },
@@ -31,6 +35,10 @@ NSString *VartaString(NSString *key) {
             @"notificationsOff": @{ @"en": @"Notifications: Off", @"uk": @"Сповіщення: вимкнено" },
             @"soundOn": @{ @"en": @"Notification Sound: On", @"uk": @"Звук сповіщень: увімкнено" },
             @"soundOff": @{ @"en": @"Notification Sound: Off", @"uk": @"Звук сповіщень: вимкнено" },
+            @"enableAutostart": @{ @"en": @"Launch at Login: Off", @"uk": @"Автозапуск: вимкнено" },
+            @"autostartOn": @{ @"en": @"Launch at Login: On", @"uk": @"Автозапуск: увімкнено" },
+            @"autostartApprovalRequired": @{ @"en": @"Launch at Login: Approval Required...", @"uk": @"Автозапуск: потрібен дозвіл..." },
+            @"autostartFailed": @{ @"en": @"Could not change launch at login", @"uk": @"Не вдалося змінити налаштування автозапуску" },
             @"openSource": @{ @"en": @"Open Alert Source", @"uk": @"Відкрити джерело даних" },
             @"about": @{ @"en": @"About Varta Menu Bar", @"uk": @"Про Varta у рядку меню" },
             @"quit": @{ @"en": @"Quit Varta Menu Bar", @"uk": @"Завершити Varta у рядку меню" },
@@ -53,7 +61,9 @@ NSString *VartaString(NSString *key) {
             @"openSettings": @{ @"en": @"Open Notification Settings", @"uk": @"Відкрити налаштування сповіщень" },
             @"notificationPrompt": @{ @"en": @"Would you like notifications when the selected region enters or leaves an alert? The first result establishes a baseline and will not notify.", @"uk": @"Бажаєте отримувати сповіщення про початок і завершення тривоги в обраному регіоні? Перший результат створить початковий стан без сповіщення." },
             @"notNow": @{ @"en": @"Not Now", @"uk": @"Не зараз" },
-            @"types": @{ @"en": @"Alert types", @"uk": @"Типи загроз" }
+            @"types": @{ @"en": @"Alert types", @"uk": @"Типи загроз" },
+            @"expandAll": @{ @"en": @"Expand All", @"uk": @"Розгорнути все" },
+            @"collapseAll": @{ @"en": @"Collapse All", @"uk": @"Згорнути все" }
         };
     });
 

@@ -4,8 +4,9 @@
 typedef NS_ENUM(NSInteger, VartaAlertState) {
     VartaAlertStateUnknown = -1,
     VartaAlertStateClear = 0,
-    VartaAlertStateActive = 1,
-    VartaAlertStatePartial = 2
+    VartaAlertStateRed = 1,
+    VartaAlertStateYellow = 2,
+    VartaAlertStatePartial = 3
 };
 
 @interface VartaAlertSnapshot : NSObject

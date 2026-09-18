@@ -10,7 +10,9 @@ A separate native macOS menu bar app for monitoring alerts in a selected Ukraini
 
 - Select any region exposed by the UkraineAlarm hierarchy, including communities such as Pavlohrad.
 - Distinguishes Kyiv city from Kyiv oblast.
-- Shows `Alert`, `Partial alert`, `No alert`, or `Unavailable` in the menu bar.
+- Browse a resizable region tree with expand/collapse controls and ranked search results.
+- Optionally launch automatically at login from the app menu.
+- Shows `Red alert`, `Yellow alert`, `Partial alert`, `No alert`, or `Unavailable` in the menu bar.
 - Checks automatically every 30 seconds and supports manual refresh.
 - Sends local notifications when an alert starts or ends after an initial silent baseline.
 - Persists the selected region and transition state across restarts.
@@ -30,11 +32,15 @@ Requires macOS 13 or later and Xcode Command Line Tools:
 make run
 ```
 
+Run `make check` for compiler/plist checks and `make test` for isolated regression tests. Tests cover alert handling, notification permissions, startup recovery, transliteration, and picker layout in English and Ukrainian without changing your saved region, notification permissions, or login items.
+
 The app is ad-hoc signed because no Apple Developer identity is available. Release builds are not notarized, so macOS may require Control-clicking the app and choosing **Open**.
 
 ### Data and safety
 
 Data comes from [`siren.pp.ua`](https://siren.pp.ua/), an unofficial public wrapper around UkraineAlarm. The hierarchy supports oblasts, districts, and communities, but alerts may originate at a selected region or one of its parents or children.
+
+Each check combines the selected-region response with the active-alert feed so child-only alerts appear as a partial alert. Both responses must be valid before the app reports a clear state. Alert end times reflect when the app observes the clear state, including polling and service delays.
 
 This app is not an official warning system and must not be the only source used for safety decisions. Data and notifications can be delayed or unavailable. Follow official Ukrainian authorities and emergency services.
 
@@ -48,7 +54,9 @@ This app is not an official warning system and must not be the only source used 
 
 - Вибір будь-якого регіону з ієрархії UkraineAlarm, включно з громадами на кшталт Павлограда.
 - Київ і Київська область є окремими регіонами.
-- Стани `Тривога`, `Часткова тривога`, `Немає тривоги` та `Недоступно` в рядку меню.
+- Дерево регіонів зі зміною розміру вікна, розгортанням і згортанням та впорядкованими результатами пошуку.
+- Необов’язковий автоматичний запуск після входу в систему через меню застосунку.
+- Стани `Червона тривога`, `Жовта тривога`, `Часткова тривога`, `Немає тривоги` та `Недоступно` в рядку меню.
 - Автоматична перевірка кожні 30 секунд і ручне оновлення.
 - Локальні сповіщення про початок і завершення тривоги після першого тихого встановлення стану.
 - Збереження обраного регіону та стану між перезапусками.
@@ -68,11 +76,15 @@ This app is not an official warning system and must not be the only source used 
 make run
 ```
 
-Застосунок має локальний ad-hoc підпис, оскільки Apple Developer identity недоступний. Майбутній публічний файл не буде нотаризований, тому macOS може вимагати натиснути на застосунок правою кнопкою та обрати **Open**.
+Команда `make check` перевіряє компіляцію та plist, а `make test` запускає ізольовані регресійні тести обробки тривог, дозволів на сповіщення, відновлення після помилок запуску, транслітерації та вікна вибору регіону англійською й українською. Тести не змінюють збережений регіон, дозволи на сповіщення чи автозапуск.
+
+Застосунок має локальний ad-hoc підпис, оскільки Apple Developer identity недоступний. Релізи не нотаризовані, тому macOS може вимагати натиснути на застосунок правою кнопкою та обрати **Open**.
 
 ### Дані та безпека
 
 Дані надходять із [`siren.pp.ua`](https://siren.pp.ua/) — неофіційного публічного сервісу на основі UkraineAlarm. Ієрархія підтримує області, райони та громади, але тривога може бути оголошена для обраного регіону, його батьківського або дочірнього регіону.
+
+Кожна перевірка поєднує відповідь для обраного регіону із загальним переліком активних тривог, щоб тривоги лише в дочірніх регіонах відображалися як часткові. Застосунок повідомляє про відсутність тривоги лише після перевірки обох відповідей. Час завершення відповідає моменту, коли застосунок виявив відсутність тривоги, з урахуванням інтервалу перевірок і затримок сервісу.
 
 Застосунок не є офіційною системою оповіщення і не повинен бути єдиним джерелом для рішень щодо безпеки. Дані та сповіщення можуть надходити із затримкою або бути недоступними. Дотримуйтеся вказівок офіційних українських органів влади та екстрених служб.
 

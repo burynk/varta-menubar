@@ -9,10 +9,13 @@ SDKROOT := $(shell xcrun --sdk macosx --show-sdk-path)
 MIN_MACOS := 13.0
 
 SOURCES := $(wildcard Sources/VartaMenuBar/*.m)
+TEST_SOURCES := $(wildcard Tests/*Tests.m)
+TEST_SUPPORT_SOURCES := $(filter-out Sources/VartaMenuBar/main.m,$(SOURCES))
+TEST_BINARIES := $(patsubst Tests/%.m,$(BUILD_DIR)/tests/%,$(TEST_SOURCES))
 CFLAGS := -fobjc-arc -fblocks -mmacosx-version-min=$(MIN_MACOS) -isysroot $(SDKROOT) -Wall -Wextra
-LDFLAGS := -framework AppKit -framework UserNotifications
+LDFLAGS := -framework AppKit -framework UserNotifications -framework ServiceManagement
 
-.PHONY: all build run zip clean check
+.PHONY: all build run zip clean check test
 
 all: build
 
@@ -33,6 +36,14 @@ zip: build
 check:
 	$(CC) $(CFLAGS) -fsyntax-only $(SOURCES)
 	plutil -lint "Resources/Info.plist"
+
+$(BUILD_DIR)/tests/%: Tests/%.m $(TEST_SUPPORT_SOURCES) $(wildcard Sources/VartaMenuBar/*.h) Makefile
+	@mkdir -p "$(@D)"
+	$(CC) $(CFLAGS) -I Sources/VartaMenuBar $< $(TEST_SUPPORT_SOURCES) -o "$@" $(LDFLAGS)
+
+test: $(TEST_BINARIES)
+	@set -e; for test_binary in $(TEST_BINARIES); do "$$test_binary" -AppleLanguages '(en)'; done
+	"$(BUILD_DIR)/tests/VartaRegionPickerTests" -AppleLanguages '(uk)'
 
 clean:
 	rm -rf "$(BUILD_DIR)"

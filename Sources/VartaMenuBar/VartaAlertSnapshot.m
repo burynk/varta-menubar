@@ -30,17 +30,18 @@
 @end
 
 BOOL VartaStateIsKnown(VartaAlertState state) {
-    return state == VartaAlertStateClear || state == VartaAlertStateActive || state == VartaAlertStatePartial;
+    return state == VartaAlertStateClear || state == VartaAlertStateRed || state == VartaAlertStateYellow || state == VartaAlertStatePartial;
 }
 
 BOOL VartaStateIsAlert(VartaAlertState state) {
-    return state == VartaAlertStateActive || state == VartaAlertStatePartial;
+    return state == VartaAlertStateRed || state == VartaAlertStateYellow || state == VartaAlertStatePartial;
 }
 
 NSString *VartaAlertStateName(VartaAlertState state) {
     switch (state) {
         case VartaAlertStateClear: return VartaString(@"noAlert");
-        case VartaAlertStateActive: return VartaString(@"alert");
+        case VartaAlertStateRed: return VartaString(@"redAlert");
+        case VartaAlertStateYellow: return VartaString(@"yellowAlert");
         case VartaAlertStatePartial: return VartaString(@"partialAlert");
         default: return VartaString(@"unknown");
     }
